@@ -146,8 +146,7 @@ void StartDefaultTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    // App_Loop();
-    osDelay(1000);
+    App_Loop();
   }
   /* USER CODE END StartDefaultTask */
 }
