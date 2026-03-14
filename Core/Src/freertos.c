@@ -1,20 +1,20 @@
 /* USER CODE BEGIN Header */
 /**
-  ******************************************************************************
-  * File Name          : freertos.c
-  * Description        : Code for freertos applications
-  ******************************************************************************
-  * @attention
-  *
-  * Copyright (c) 2026 STMicroelectronics.
-  * All rights reserved.
-  *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
-  *
-  ******************************************************************************
-  */
+ ******************************************************************************
+ * File Name          : freertos.c
+ * Description        : Code for freertos applications
+ ******************************************************************************
+ * @attention
+ *
+ * Copyright (c) 2026 STMicroelectronics.
+ * All rights reserved.
+ *
+ * This software is licensed under terms that can be found in the LICENSE file
+ * in the root directory of this software component.
+ * If no LICENSE file comes with this software, it is provided AS-IS.
+ *
+ ******************************************************************************
+ */
 /* USER CODE END Header */
 
 /* Includes ------------------------------------------------------------------*/
@@ -32,6 +32,7 @@
 #include "trigger_detection.h"
 #include "tim.h"
 #include "adc.h"
+#include "udp_server.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,22 +57,21 @@
 /* Definitions for vCommandTask */
 osThreadId_t vCommandTaskHandle;
 const osThreadAttr_t vCommandTask_attributes = {
-  .name = "vCommandTask",
-  .stack_size = 512 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
+    .name = "vCommandTask",
+    .stack_size = 512 * 4,
+    .priority = (osPriority_t)osPriorityNormal,
 };
 /* Definitions for vTransmitTask */
 osThreadId_t vTransmitTaskHandle;
 const osThreadAttr_t vTransmitTask_attributes = {
-  .name = "vTransmitTask",
-  .stack_size = 1024 * 4,
-  .priority = (osPriority_t) osPriorityHigh,
+    .name = "vTransmitTask",
+    .stack_size = 1024 * 4,
+    .priority = (osPriority_t)osPriorityHigh,
 };
 /* Definitions for xDataReadySemaphore */
 osSemaphoreId_t xDataReadySemaphoreHandle;
 const osSemaphoreAttr_t xDataReadySemaphore_attributes = {
-  .name = "xDataReadySemaphore"
-};
+    .name = "xDataReadySemaphore"};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -85,11 +85,12 @@ extern void MX_LWIP_Init(void);
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
 /**
-  * @brief  FreeRTOS initialization
-  * @param  None
-  * @retval None
-  */
-void MX_FREERTOS_Init(void) {
+ * @brief  FreeRTOS initialization
+ * @param  None
+ * @retval None
+ */
+void MX_FREERTOS_Init(void)
+{
   /* USER CODE BEGIN Init */
 
   /* USER CODE END Init */
@@ -128,86 +129,92 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN RTOS_EVENTS */
   /* add events, ... */
   /* USER CODE END RTOS_EVENTS */
-
 }
 
 /* USER CODE BEGIN Header_StartDefaultTask */
 /**
-  * @brief  Function implementing the vCommandTask thread.
-  * @param  argument: Not used
-  * @retval None
-  */
+ * @brief  Function implementing the vCommandTask thread.
+ * @param  argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
   /* init code for LWIP */
   MX_LWIP_Init();
+  create_udp_server();
   /* USER CODE BEGIN StartDefaultTask */
   /* Infinite loop */
-  for(;;)
+  for (;;)
   {
-    App_Loop();
+    // shouldn't be entered anymore
+    // App_Loop();
   }
   /* USER CODE END StartDefaultTask */
 }
 
 /* USER CODE BEGIN Header_StartTask02 */
 /**
-* @brief Function implementing the vTransmitTask thread.
-* @param argument: Not used
-* @retval None
-*/
+ * @brief Function implementing the vTransmitTask thread.
+ * @param argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_StartTask02 */
 void StartTask02(void *argument)
 {
   /* USER CODE BEGIN StartTask02 */
-  for(;;)
+  for (;;)
   {
     // Wait forever for Python to send 0x02
     osThreadFlagsWait(0x01, osFlagsWaitAny, osWaitForever);
 
     // Eat any stale semaphore tokens from previous runs
-    while (osSemaphoreAcquire(xDataReadySemaphoreHandle, 0) == osOK) {}
+    while (osSemaphoreAcquire(xDataReadySemaphoreHandle, 0) == osOK)
+    {
+    }
 
     // Free-Run vs Triggered Capture
     if (trigger_params.type == TRIGGER_NONE)
     {
-        // Free-Run: Kill watchdogs and instantly transmit
-        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
-        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
-        tx_data(); 
+      // Free-Run: Kill watchdogs and instantly transmit
+      __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
+      __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
+      tx_data();
     }
     else
     {
-        // Triggered: Arm the hardware Watchdog
-        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
-        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
+      // Triggered: Arm the hardware Watchdog
+      __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+      __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
 
-        // Wait up to 3000ms for the hardware to fire the semaphore
-        osStatus_t status = osSemaphoreAcquire(xDataReadySemaphoreHandle, 3000);
+      // Wait up to 3000ms for the hardware to fire the semaphore
+      osStatus_t status = osSemaphoreAcquire(xDataReadySemaphoreHandle, 3000);
 
-        if (status == osOK)
+      if (status == osOK)
+      {
+        // --- REAL TRIGGER ---
+        uint32_t start_index = (com_params.trigger_index + TX_BUFFER_SIZE - trigger_params.pre_trigger_samples) % TX_BUFFER_SIZE;
+        uint32_t elements_part1 = TX_BUFFER_SIZE - start_index;
+        uint32_t elements_part2 = start_index;
+
+        if (elements_part1 > 0)
         {
-            // --- REAL TRIGGER ---
-            uint32_t start_index = (com_params.trigger_index + TX_BUFFER_SIZE - trigger_params.pre_trigger_samples) % TX_BUFFER_SIZE;
-            uint32_t elements_part1 = TX_BUFFER_SIZE - start_index;
-            uint32_t elements_part2 = start_index;
-
-            if (elements_part1 > 0) {
-                HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[start_index], (elements_part1 * sizeof(uint16_t)), 10000);
-            }
-            if (elements_part2 > 0) {
-                HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)), 10000);
-            }
+          // HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[start_index], (elements_part1 * sizeof(uint16_t)), 10000);
+          split_and_send_udp_data((uint8_t *)&tx_buf[start_index], (elements_part1 * sizeof(uint16_t)));
         }
-        else 
+        if (elements_part2 > 0)
         {
-            // --- 3-SECOND TIMEOUT ---
-            HAL_TIM_Base_Stop_IT(&htim4);
-            __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
-            __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
-            tx_data();
+          split_and_send_udp_data((uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)));
         }
+      }
+      else
+      {
+        // --- 3-SECOND TIMEOUT ---
+        HAL_TIM_Base_Stop_IT(&htim4);
+        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
+        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
+        tx_data();
+      }
     }
 
     // Clear Overrun flag and restart hardware
@@ -222,4 +229,3 @@ void StartTask02(void *argument)
 /* USER CODE BEGIN Application */
 
 /* USER CODE END Application */
-

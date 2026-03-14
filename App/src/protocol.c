@@ -13,6 +13,7 @@
 #include "communication.h"
 #include "adc_cntrl.h"
 #include "trigger_detection.h"
+#include "udp_server.h"
 
 #include "cmsis_os.h"
 
@@ -43,23 +44,25 @@ void tx_data(void)
 	// Determine where the DMA was about to write next
 	uint32_t write_index = TX_BUFFER_SIZE - ndtr;
 
-	// If NDTR was exactly 0 or glitchy, wrap to index 0
+	// If NDTR was exactly 0 or glitchy, wrap to index 0 ==> seems to be necessary
 	if (write_index >= TX_BUFFER_SIZE)
 	{
 		write_index = 0;
 	}
 
 	uint32_t elements_part1 = TX_BUFFER_SIZE - write_index;
-	uint32_t elements_part2 = write_index;
+	uint32_t elements_part2 = write_index; 
 
 	if (elements_part1 > 0)
 	{
-		HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[write_index], (elements_part1 * sizeof(uint16_t)), 10000);
+		// HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[write_index], (elements_part1 * sizeof(uint16_t)), 10000);
+		split_and_send_udp_data((uint8_t *)&tx_buf[write_index], (elements_part1 * sizeof(uint16_t)));
 	}
-
+	
 	if (elements_part2 > 0)
 	{
-		HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)), 10000);
+		// HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)), 10000);
+		split_and_send_udp_data((uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)));
 	}
 
 	// RESTART THE HARDWARE
