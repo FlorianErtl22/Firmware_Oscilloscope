@@ -41,10 +41,14 @@ void create_udp_server()
                 netbuf_data(rx_buf, &data, &len);
                 uint8_t *payload = (uint8_t *)data;
 
-                if ((len > 0) && (len <= 6))
+                uint16_t offset = 0;
+
+                // As long as there are at least 6 bytes left to process => process
+                while ((len - offset) >= 6)
                 {
-                    assign_command_message(payload, &prot);
+                    assign_command_message(&payload[offset], &prot);
                     process_command(&prot);
+                    offset += 6;
                 }
                 netbuf_delete(rx_buf);
             }
@@ -63,17 +67,13 @@ void send_udp_data(uint8_t *data, uint16_t len)
     struct netbuf *tx_netbuf = netbuf_new();
     if (tx_netbuf != NULL)
     {
-
-        // --- THE MAGIC HAPPENS HERE ---
-        // Do NOT allocate. Do NOT memcpy.
-        // Just tell the envelope to point directly to your ADC memory address.
+        // Lets reference a buffer without copying the data
         netbuf_ref(tx_netbuf, data, len);
 
         // Send it
         netconn_sendto(udp_conn, tx_netbuf, &target_ip, target_port);
 
-        // Delete the envelope (this does NOT delete your ADC data,
-        // it only deletes the LwIP metadata struct)
+        // deleting netbuf
         netbuf_delete(tx_netbuf);
     }
 }
