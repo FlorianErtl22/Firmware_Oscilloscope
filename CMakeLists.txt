@@ -37,9 +37,11 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
+# This guarantees the DSP library is compiled using the Cortex-M7 Hardware FPU.
+add_compile_definitions(ARM_MATH_CM7 __FPU_PRESENT=1 ARM_MATH_DSP)
+
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined library search paths
 )
 
 # Add sources to executable
@@ -57,9 +59,10 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/CMSIS_DSP/Include
 )
 
-# 🌟 ADD THIS NEW BLOCK: Give ST's main.c access to your App headers!
+# 🌟Give ST's main.c access to App headers
 target_include_directories(stm32cubemx INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Inc
 )
