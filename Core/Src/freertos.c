@@ -54,43 +54,84 @@
 /* USER CODE BEGIN Variables */
 
 /* USER CODE END Variables */
-/* Definitions for vCommandTask */
-osThreadId_t vCommandTaskHandle;
-const osThreadAttr_t vCommandTask_attributes = {
-    .name = "vCommandTask",
-    .stack_size = 512 * 4,
-    .priority = (osPriority_t)osPriorityNormal,
+/* Definitions for vUdpRxTask */
+osThreadId_t vUdpRxTaskHandle;
+const osThreadAttr_t vUdpRxTask_attributes = {
+  .name = "vUdpRxTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for vTransmitTask */
-osThreadId_t vTransmitTaskHandle;
-const osThreadAttr_t vTransmitTask_attributes = {
-    .name = "vTransmitTask",
-    .stack_size = 1024 * 4,
-    .priority = (osPriority_t)osPriorityHigh,
+/* Definitions for vUdpTxTask */
+osThreadId_t vUdpTxTaskHandle;
+const osThreadAttr_t vUdpTxTask_attributes = {
+  .name = "vUdpTxTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for xDataReadySemaphore */
-osSemaphoreId_t xDataReadySemaphoreHandle;
-const osSemaphoreAttr_t xDataReadySemaphore_attributes = {
-    .name = "xDataReadySemaphore"};
+/* Definitions for vDSPTask */
+osThreadId_t vDSPTaskHandle;
+const osThreadAttr_t vDSPTask_attributes = {
+  .name = "vDSPTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for vManTask */
+osThreadId_t vManTaskHandle;
+const osThreadAttr_t vManTask_attributes = {
+  .name = "vManTask",
+  .stack_size = 512 * 4,
+  .priority = (osPriority_t) osPriorityHigh,
+};
+/* Definitions for ADC_data */
+osMessageQueueId_t ADC_dataHandle;
+const osMessageQueueAttr_t ADC_data_attributes = {
+  .name = "ADC_data"
+};
+/* Definitions for DSP_data */
+osMessageQueueId_t DSP_dataHandle;
+const osMessageQueueAttr_t DSP_data_attributes = {
+  .name = "DSP_data"
+};
+/* Definitions for command_data */
+osMessageQueueId_t command_dataHandle;
+const osMessageQueueAttr_t command_data_attributes = {
+  .name = "command_data"
+};
+/* Definitions for xRxDataReadySemaphore */
+osSemaphoreId_t xRxDataReadySemaphoreHandle;
+const osSemaphoreAttr_t xRxDataReadySemaphore_attributes = {
+  .name = "xRxDataReadySemaphore"
+};
+/* Definitions for xDspDataReadySemaphore */
+osSemaphoreId_t xDspDataReadySemaphoreHandle;
+const osSemaphoreAttr_t xDspDataReadySemaphore_attributes = {
+  .name = "xDspDataReadySemaphore"
+};
+/* Definitions for xTriggerSemaphore */
+osSemaphoreId_t xTriggerSemaphoreHandle;
+const osSemaphoreAttr_t xTriggerSemaphore_attributes = {
+  .name = "xTriggerSemaphore"
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 
 /* USER CODE END FunctionPrototypes */
 
-void StartDefaultTask(void *argument);
-void StartTask02(void *argument);
+void UDP_rx_task(void *argument);
+void UDP_tx_task(void *argument);
+void DSP_Task(void *argument);
+void Man_Task(void *argument);
 
 extern void MX_LWIP_Init(void);
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
 /**
- * @brief  FreeRTOS initialization
- * @param  None
- * @retval None
- */
-void MX_FREERTOS_Init(void)
-{
+  * @brief  FreeRTOS initialization
+  * @param  None
+  * @retval None
+  */
+void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
 
   /* USER CODE END Init */
@@ -100,8 +141,14 @@ void MX_FREERTOS_Init(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* Create the semaphores(s) */
-  /* creation of xDataReadySemaphore */
-  xDataReadySemaphoreHandle = osSemaphoreNew(1, 0, &xDataReadySemaphore_attributes);
+  /* creation of xRxDataReadySemaphore */
+  xRxDataReadySemaphoreHandle = osSemaphoreNew(1, 0, &xRxDataReadySemaphore_attributes);
+
+  /* creation of xDspDataReadySemaphore */
+  xDspDataReadySemaphoreHandle = osSemaphoreNew(1, 0, &xDspDataReadySemaphore_attributes);
+
+  /* creation of xTriggerSemaphore */
+  xTriggerSemaphoreHandle = osSemaphoreNew(1, 0, &xTriggerSemaphore_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
@@ -111,16 +158,32 @@ void MX_FREERTOS_Init(void)
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
+  /* Create the queue(s) */
+  /* creation of ADC_data */
+  ADC_dataHandle = osMessageQueueNew (2, sizeof(uint32_t), &ADC_data_attributes);
+
+  /* creation of DSP_data */
+  DSP_dataHandle = osMessageQueueNew (2, sizeof(uint32_t), &DSP_data_attributes);
+
+  /* creation of command_data */
+  command_dataHandle = osMessageQueueNew (30, 6, &command_data_attributes);
+
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
-  /* creation of vCommandTask */
-  vCommandTaskHandle = osThreadNew(StartDefaultTask, NULL, &vCommandTask_attributes);
+  /* creation of vUdpRxTask */
+  vUdpRxTaskHandle = osThreadNew(UDP_rx_task, NULL, &vUdpRxTask_attributes);
 
-  /* creation of vTransmitTask */
-  vTransmitTaskHandle = osThreadNew(StartTask02, NULL, &vTransmitTask_attributes);
+  /* creation of vUdpTxTask */
+  vUdpTxTaskHandle = osThreadNew(UDP_tx_task, NULL, &vUdpTxTask_attributes);
+
+  /* creation of vDSPTask */
+  vDSPTaskHandle = osThreadNew(DSP_Task, NULL, &vDSPTask_attributes);
+
+  /* creation of vManTask */
+  vManTaskHandle = osThreadNew(Man_Task, NULL, &vManTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -129,103 +192,98 @@ void MX_FREERTOS_Init(void)
   /* USER CODE BEGIN RTOS_EVENTS */
   /* add events, ... */
   /* USER CODE END RTOS_EVENTS */
+
 }
 
-/* USER CODE BEGIN Header_StartDefaultTask */
+/* USER CODE BEGIN Header_UDP_rx_task */
 /**
- * @brief  Function implementing the vCommandTask thread.
- * @param  argument: Not used
- * @retval None
- */
-/* USER CODE END Header_StartDefaultTask */
-void StartDefaultTask(void *argument)
+  * @brief  Function implementing the vUdpRxTask thread.
+  * @param  argument: Not used
+  * @retval None
+  */
+/* USER CODE END Header_UDP_rx_task */
+void UDP_rx_task(void *argument)
 {
   /* init code for LWIP */
   MX_LWIP_Init();
-  create_udp_server();
-  /* USER CODE BEGIN StartDefaultTask */
+  /* USER CODE BEGIN UDP_rx_task */
+  // allready posseses and infinite loop 
+  create_udp_rx_server();
   /* Infinite loop */
-  for (;;)
+  for(;;)
   {
-    // shouldn't be entered anymore
-    // App_Loop();
+    osDelay(1);
   }
-  /* USER CODE END StartDefaultTask */
+  /* USER CODE END UDP_rx_task */
 }
 
-/* USER CODE BEGIN Header_StartTask02 */
+/* USER CODE BEGIN Header_UDP_tx_task */
 /**
- * @brief Function implementing the vTransmitTask thread.
- * @param argument: Not used
- * @retval None
- */
-/* USER CODE END Header_StartTask02 */
-void StartTask02(void *argument)
+  * @brief  Function implementing the vUdpRxTask thread.
+  * @param  argument: Not used
+  * @retval None
+  */
+/* USER CODE END Header_UDP_tx_task */
+void UDP_tx_task(void *argument)
 {
-  /* USER CODE BEGIN StartTask02 */
-  for (;;)
+  /* USER CODE BEGIN UDP_tx_task */
+  create_udp_tx_server();
+  /* USER CODE END UDP_tx_task */
+}
+
+/* USER CODE BEGIN Header_DSP_Task */
+/**
+* @brief Function implementing the vDSPTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_DSP_Task */
+void DSP_Task(void *argument)
+{
+  /* USER CODE BEGIN DSP_Task */
+  /* Infinite loop */
+  for(;;)
   {
-    // Wait forever for Python to send 0x02
-    osThreadFlagsWait(0x01, osFlagsWaitAny, osWaitForever);
+    // osDelay(1);
+    // Do DSP
 
-    // Eat any stale semaphore tokens from previous runs
-    while (osSemaphoreAcquire(xDataReadySemaphoreHandle, 0) == osOK)
-    {
-    }
+    // osMessageQueuePut(xProcessedDataQueueHandle, &pDataBuffer, 0, osWaitForever);
 
-    // Free-Run vs Triggered Capture
-    if (trigger_params.type == TRIGGER_NONE)
-    {
-      // Free-Run: Kill watchdogs and instantly transmit
-      __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
-      __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
-      tx_data();
-    }
-    else
-    {
-      // Triggered: Arm the hardware Watchdog
-      __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
-      __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
-
-      // Wait up to 3000ms for the hardware to fire the semaphore
-      osStatus_t status = osSemaphoreAcquire(xDataReadySemaphoreHandle, 3000);
-
-      if (status == osOK)
-      {
-        // --- REAL TRIGGER ---
-        uint32_t start_index = (com_params.trigger_index + TX_BUFFER_SIZE - trigger_params.pre_trigger_samples) % TX_BUFFER_SIZE;
-        uint32_t elements_part1 = TX_BUFFER_SIZE - start_index;
-        uint32_t elements_part2 = start_index;
-
-        if (elements_part1 > 0)
-        {
-          // HAL_UART_Transmit(&huart3, (uint8_t *)&tx_buf[start_index], (elements_part1 * sizeof(uint16_t)), 10000);
-          split_and_send_udp_data((uint8_t *)&tx_buf[start_index], (elements_part1 * sizeof(uint16_t)));
-        }
-        if (elements_part2 > 0)
-        {
-          split_and_send_udp_data((uint8_t *)&tx_buf[0], (elements_part2 * sizeof(uint16_t)));
-        }
-      }
-      else
-      {
-        // --- 3-SECOND TIMEOUT ---
-        HAL_TIM_Base_Stop_IT(&htim4);
-        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
-        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD2);
-        tx_data();
-      }
-    }
-
-    // Clear Overrun flag and restart hardware
-    __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_OVR);
-    HAL_ADC_Start_DMA(&hadc1, (uint32_t *)tx_buf, TX_BUFFER_SIZE);
-    HAL_TIM_Base_Start(&htim3);
   }
-  /* USER CODE END StartTask02 */
+  /* USER CODE END DSP_Task */
+}
+
+/* USER CODE BEGIN Header_Man_Task */
+/**
+* @brief Function implementing the vManTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Man_Task */
+void Man_Task(void *argument)
+{
+  /* USER CODE BEGIN Man_Task */
+  uint8_t raw_msg[6];
+  t_protocol incoming_cmd; 
+
+  /* Infinite loop */
+  for(;;)
+  {
+      // Wait forever for 6 bytes to arrive
+      if (osMessageQueueGet(command_dataHandle, raw_msg, NULL, osWaitForever) == osOK)
+      {
+          // Map the raw bytes into the struct
+          assign_command_message(raw_msg, &incoming_cmd);
+          
+          // Execute the command
+          process_command(&incoming_cmd);
+      }
+  }
+  /* USER CODE END Man_Task */
 }
 
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */
 
 /* USER CODE END Application */
+
