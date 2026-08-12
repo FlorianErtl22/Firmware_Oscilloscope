@@ -57,7 +57,7 @@ void ADC_IRQHandler(void);
 void TIM4_IRQHandler(void);
 void TIM6_DAC_IRQHandler(void);
 void ETH_IRQHandler(void);
-void DMAMUX1_OVR_IRQHandler(void);
+void MDMA_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 
 /* USER CODE END EFP */

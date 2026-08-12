@@ -58,6 +58,7 @@
 extern ETH_HandleTypeDef heth;
 extern DMA_HandleTypeDef hdma_adc1;
 extern ADC_HandleTypeDef hadc1;
+extern MDMA_HandleTypeDef hmdma_mdma_channel0_sw_0;
 extern TIM_HandleTypeDef htim4;
 extern TIM_HandleTypeDef htim6;
 
@@ -234,16 +235,17 @@ void ETH_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles DMAMUX1 overrun interrupt.
+  * @brief This function handles MDMA global interrupt.
   */
-void DMAMUX1_OVR_IRQHandler(void)
+void MDMA_IRQHandler(void)
 {
-  /* USER CODE BEGIN DMAMUX1_OVR_IRQn 0 */
+  /* USER CODE BEGIN MDMA_IRQn 0 */
 
-  /* USER CODE END DMAMUX1_OVR_IRQn 0 */
-  /* USER CODE BEGIN DMAMUX1_OVR_IRQn 1 */
+  /* USER CODE END MDMA_IRQn 0 */
+  HAL_MDMA_IRQHandler(&hmdma_mdma_channel0_sw_0);
+  /* USER CODE BEGIN MDMA_IRQn 1 */
 
-  /* USER CODE END DMAMUX1_OVR_IRQn 1 */
+  /* USER CODE END MDMA_IRQn 1 */
 }
 
 /* USER CODE BEGIN 1 */

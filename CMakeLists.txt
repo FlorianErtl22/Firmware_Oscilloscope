@@ -37,9 +37,13 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
-# This guarantees the DSP library is compiled using the Cortex-M7 Hardware FPU.
-add_compile_definitions(ARM_MATH_CM7 __FPU_PRESENT=1 ARM_MATH_DSP)
-
+# Enable the Cortex-M7 FPU AND Loop Unrolling for maximum speed!
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    ARM_MATH_CM7
+    __FPU_PRESENT=1
+    ARM_MATH_DSP
+    ARM_MATH_LOOPUNROLL
+)
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 )
@@ -53,6 +57,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/protocol.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/trigger_detection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_task.c
 )
 
 # Add include paths
