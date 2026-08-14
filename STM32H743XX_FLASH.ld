@@ -262,7 +262,16 @@ SECTIONS
     libgcc.a:* ( * )
   }
   /* Modification end */
-  /* User-defined section for DMA buffers in RAM_D2 */
+  /* User-defined section for buffers */
+  /* User-defined section for high-speed DSP buffers in D1 RAM */
+  .ram_d1_section (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.RAM_D1)       /* Catch variables tagged with .RAM_D1 */
+    *(.RAM_D1*)      /* Catch variations of the tag */
+    . = ALIGN(4);
+  } >RAM
+
   .ram_d2_section :
   {
     . = ALIGN(4);
