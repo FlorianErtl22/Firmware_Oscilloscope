@@ -4,7 +4,7 @@
 
 **  File        : LinkerScript.ld
 **
-**  Author		: STM32CubeMX
+**  Author      : STM32CubeMX
 **
 **  Abstract    : Linker script for STM32H743ZITx series
 **                2048Kbytes FLASH and 1056Kbytes RAM
@@ -55,12 +55,17 @@ ENTRY(Reset_Handler)
 /* Specify the memory areas */
 MEMORY
 {
-DTCMRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 128K
-RAM (xrw)      : ORIGIN = 0x24000000, LENGTH = 512K
-RAM_D2 (xrw)      : ORIGIN = 0x30000000, LENGTH = 288K
-RAM_D3 (xrw)      : ORIGIN = 0x38000000, LENGTH = 64K
-ITCMRAM (xrw)      : ORIGIN = 0x00000000, LENGTH = 64K
-FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 2048K
+  DTCMRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 128K
+  RAM (xrw)          : ORIGIN = 0x24000000, LENGTH = 512K
+  
+  /* Split D2 into three exclusive hardware boundaries */
+  RAM_D2 (xrw)       : ORIGIN = 0x30000000, LENGTH = 128K  /* SRAM1: 128K for User Data */
+  RAM_D2_HEAP (xrw)  : ORIGIN = 0x30020000, LENGTH = 128K  /* SRAM2: 128K Reserved for LwIP Heap */
+  RAM_D2_ETH (xrw)   : ORIGIN = 0x30040000, LENGTH = 32K   /* SRAM3: 32K strictly for ETH Descriptors */
+  
+  RAM_D3 (xrw)       : ORIGIN = 0x38000000, LENGTH = 64K
+  ITCMRAM (xrw)      : ORIGIN = 0x00000000, LENGTH = 64K
+  FLASH (rx)         : ORIGIN = 0x8000000, LENGTH = 2048K
 }
 
 /* Highest address of the user mode stack */
@@ -190,6 +195,7 @@ SECTIONS
   PROVIDE( __data_source = LOADADDR(.data) );
   PROVIDE( __data_source_end = __tdata_source_end );
   PROVIDE( __data_source_size = __data_source_end - __data_source );
+  
   /* Uninitialized data section */
   .tbss (NOLOAD) : ALIGN(4)
   {
@@ -243,15 +249,15 @@ SECTIONS
    /* Modification start */
   .lwip_sec (NOLOAD) :
   {
-    . = ABSOLUTE(0x30040000);
+    . = ALIGN(4);
     *(.RxDecripSection) 
     
-    . = ABSOLUTE(0x30040060);
+    . = ALIGN(4);
     *(.TxDecripSection)
     
-    . = ABSOLUTE(0x30040200);
+    . = ALIGN(4);
     *(.Rx_PoolSection)  
-  } >RAM_D2
+  } >RAM_D2_ETH
 
 
   /* Remove information from the standard libraries */
@@ -262,7 +268,7 @@ SECTIONS
     libgcc.a:* ( * )
   }
   /* Modification end */
-  /* User-defined section for buffers */
+  
   /* User-defined section for high-speed DSP buffers in D1 RAM */
   .ram_d1_section (NOLOAD) :
   {

@@ -40,7 +40,7 @@ add_subdirectory(cmake/stm32cubemx)
 # Enable the Cortex-M7 FPU AND Loop Unrolling for maximum speed!
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     ARM_MATH_CM7
-    __FPU_PRESENT=1
+    # __FPU_PRESENT=1
     ARM_MATH_DSP
     ARM_MATH_LOOPUNROLL
 )
@@ -56,8 +56,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/adc_cntrl.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/protocol.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/trigger_detection.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_task.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
 )
 
 # Add include paths
