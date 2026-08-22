@@ -33,6 +33,7 @@
 #include "tim.h"
 #include "adc.h"
 #include "udp_server.h"
+#include "dsp_task.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -52,7 +53,8 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
-
+extern uint16_t dsp_buf_out[2][DSP_BUFFER_SIZE];
+extern uint16_t dsp_buf_in[DSP_BUFFER_SIZE];
 /* USER CODE END Variables */
 /* Definitions for vUdpRxTask */
 osThreadId_t vUdpRxTaskHandle;
@@ -137,7 +139,7 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE END Init */
 
   /* USER CODE BEGIN RTOS_MUTEX */
-  /* add mutexes, ... */
+	/* add mutexes, ... */
   /* USER CODE END RTOS_MUTEX */
 
   /* Create the semaphores(s) */
@@ -151,11 +153,11 @@ void MX_FREERTOS_Init(void) {
   xTriggerSemaphoreHandle = osSemaphoreNew(1, 0, &xTriggerSemaphore_attributes);
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
-  /* add semaphores, ... */
+	/* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
 
   /* USER CODE BEGIN RTOS_TIMERS */
-  /* start timers, add new ones, ... */
+	/* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
   /* Create the queue(s) */
@@ -169,7 +171,7 @@ void MX_FREERTOS_Init(void) {
   command_dataHandle = osMessageQueueNew (30, 6, &command_data_attributes);
 
   /* USER CODE BEGIN RTOS_QUEUES */
-  /* add queues, ... */
+	/* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
@@ -186,99 +188,177 @@ void MX_FREERTOS_Init(void) {
   vManTaskHandle = osThreadNew(Man_Task, NULL, &vManTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  /* add threads, ... */
+	/* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
-  /* add events, ... */
+	/* add events, ... */
   /* USER CODE END RTOS_EVENTS */
 
 }
 
 /* USER CODE BEGIN Header_UDP_rx_task */
 /**
-  * @brief  Function implementing the vUdpRxTask thread.
-  * @param  argument: Not used
-  * @retval None
-  */
+ * @brief  Function implementing the vUdpRxTask thread.
+ * @param  argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_UDP_rx_task */
 void UDP_rx_task(void *argument)
 {
   /* init code for LWIP */
   MX_LWIP_Init();
   /* USER CODE BEGIN UDP_rx_task */
-  // allready posseses and infinite loop 
-  create_udp_rx_server();
-  /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
+	// allready posseses and infinite loop
+	// create_udp_rx_server();
+	/* Infinite loop */
+	for (;;)
+	{
+		osDelay(10);
+	}
   /* USER CODE END UDP_rx_task */
 }
 
 /* USER CODE BEGIN Header_UDP_tx_task */
 /**
-  * @brief  Function implementing the vUdpRxTask thread.
-  * @param  argument: Not used
-  * @retval None
-  */
+ * @brief  Function implementing the vUdpRxTask thread.
+ * @param  argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_UDP_tx_task */
 void UDP_tx_task(void *argument)
 {
   /* USER CODE BEGIN UDP_tx_task */
-  create_udp_tx_server();
+	osDelay(2000);
+	// create_udp_tx_server();
+	for (;;)
+	{
+		osDelay(1);
+	}
   /* USER CODE END UDP_tx_task */
 }
 
 /* USER CODE BEGIN Header_DSP_Task */
 /**
-* @brief Function implementing the vDSPTask thread.
-* @param argument: Not used
-* @retval None
-*/
+ * @brief Function implementing the vDSPTask thread.
+ * @param argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_DSP_Task */
 void DSP_Task(void *argument)
 {
   /* USER CODE BEGIN DSP_Task */
-  /* Infinite loop */
-  for(;;)
-  {
-    // osDelay(1);
-    // Do DSP
+	uint16_t *before_buffer = NULL;
+	uint16_t *current_buffer = NULL;
+	uint16_t *incoming_ptr = NULL;
 
-    // osMessageQueuePut(xProcessedDataQueueHandle, &pDataBuffer, 0, osWaitForever);
+	dsp_state_t dsp_state = DSP_UNPACK_BUFFERS;
 
-  }
+	uint16_t* send_buffer = NULL;
+	uint8_t send_buffer_cnt = 0;
+	/* Infinite loop */
+	for (;;)
+	{
+		switch (dsp_state)
+		{
+		case DSP_UNPACK_BUFFERS:
+			if (osMessageQueueGet(ADC_dataHandle, &incoming_ptr, NULL, osWaitForever) == osOK)
+			{
+				// Shift the pipeline
+				before_buffer = current_buffer;
+				current_buffer = incoming_ptr;
+
+				// Check if the hardware Watchdog caught a trigger and the pipeline is filled
+				if ((osSemaphoreAcquire(xTriggerSemaphoreHandle, 0) == osOK) && (before_buffer != NULL))
+				{
+					uint32_t trigger_idx = com_params.trigger_index;
+					uint32_t pre_trigger = trigger_params.pre_trigger_samples;
+
+					int local_trigger = trigger_idx % DSP_BUFFER_SIZE;
+					int start_idx = local_trigger - pre_trigger;
+
+					if (start_idx < 0)
+					{
+						// CASE A: The window reaches backward into before_buffer
+						// Translate the negative index into an absolute index
+						uint32_t start_in_older = DSP_BUFFER_SIZE + start_idx;
+
+						stitch_waveform(start_in_older, before_buffer, current_buffer, dsp_buf_in);
+
+						dsp_state = DSP_RUN_DSP;
+					}
+					else
+					{
+						// CASE B: The window spills over into the future
+						uint16_t *future_buffer = NULL;
+
+						// Safely suspend the task and wait for the DMA to finish the 3rd block
+						if (osMessageQueueGet(ADC_dataHandle, &future_buffer, NULL, osWaitForever) == osOK)
+						{
+							stitch_waveform(start_idx, current_buffer, future_buffer, dsp_buf_in);
+
+							// We consumed a new block from the queue, so we MUST shift
+							// the pipeline again to maintain chronological reality!
+							before_buffer = current_buffer;
+							current_buffer = future_buffer;
+
+							dsp_state = DSP_RUN_DSP;
+						}
+					}
+				}
+			}
+			break;
+
+		case DSP_RUN_DSP:
+			/* code */
+			// Selection Instance for FIR-Filters and/or FFT Filter necessary
+			// set one
+			send_buffer = dsp_buf_out[send_buffer_cnt];
+			send_buffer_cnt = (send_buffer_cnt + 1) % 2;
+			dsp_state = DSP_SEND_BUF;
+
+			break;
+
+		case DSP_SEND_BUF:
+			/* code */
+			osMessageQueuePut(DSP_dataHandle, send_buffer, 0, 0);
+			dsp_state = DSP_UNPACK_BUFFERS;
+			break;
+			
+		default:
+			dsp_state = DSP_UNPACK_BUFFERS;
+			break;
+		}
+	}
   /* USER CODE END DSP_Task */
 }
 
 /* USER CODE BEGIN Header_Man_Task */
 /**
-* @brief Function implementing the vManTask thread.
-* @param argument: Not used
-* @retval None
-*/
+ * @brief Function implementing the vManTask thread.
+ * @param argument: Not used
+ * @retval None
+ */
 /* USER CODE END Header_Man_Task */
 void Man_Task(void *argument)
 {
   /* USER CODE BEGIN Man_Task */
-  uint8_t raw_msg[6];
-  t_protocol incoming_cmd; 
+	uint8_t raw_msg[6];
+	t_protocol incoming_cmd;
 
-  /* Infinite loop */
-  for(;;)
-  {
-      // Wait forever for 6 bytes to arrive
-      if (osMessageQueueGet(command_dataHandle, raw_msg, NULL, osWaitForever) == osOK)
-      {
-          // Map the raw bytes into the struct
-          assign_command_message(raw_msg, &incoming_cmd);
-          
-          // Execute the command
-          process_command(&incoming_cmd);
-      }
-  }
+	/* Infinite loop */
+	for (;;)
+	{
+		// Wait forever for 6 bytes to arrive
+		if (osMessageQueueGet(command_dataHandle, raw_msg, NULL, osWaitForever) == osOK)
+		{
+			// Map the raw bytes into the struct
+			assign_command_message(raw_msg, &incoming_cmd);
+
+			// Execute the command
+			process_command(&incoming_cmd);
+		}
+	}
   /* USER CODE END Man_Task */
 }
 

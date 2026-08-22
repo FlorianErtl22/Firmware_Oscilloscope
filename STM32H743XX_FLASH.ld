@@ -249,15 +249,16 @@ SECTIONS
    /* Modification start */
   .lwip_sec (NOLOAD) :
   {
-    . = ALIGN(4);
+    . = ABSOLUTE(0x30040000);
     *(.RxDecripSection) 
     
-    . = ALIGN(4);
+    . = ABSOLUTE(0x30040060);
     *(.TxDecripSection)
     
-    . = ALIGN(4);
+    . = ABSOLUTE(0x30040200);
     *(.Rx_PoolSection)  
   } >RAM_D2_ETH
+  /* Modification end */
 
 
   /* Remove information from the standard libraries */
