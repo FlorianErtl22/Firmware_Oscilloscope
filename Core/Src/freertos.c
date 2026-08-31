@@ -210,7 +210,7 @@ void UDP_rx_task(void *argument)
   MX_LWIP_Init();
   /* USER CODE BEGIN UDP_rx_task */
 	// allready posseses and infinite loop
-	// create_udp_rx_server();
+	create_udp_rx_server();
 	/* Infinite loop */
 	for (;;)
 	{
@@ -230,7 +230,7 @@ void UDP_tx_task(void *argument)
 {
   /* USER CODE BEGIN UDP_tx_task */
 	osDelay(2000);
-	// create_udp_tx_server();
+	create_udp_tx_server();
 	for (;;)
 	{
 		osDelay(1);
@@ -334,6 +334,7 @@ void DSP_Task(void *argument)
 }
 
 /* USER CODE BEGIN Header_Man_Task */
+uint32_t command_rcvd_man_task = 0;
 /**
  * @brief Function implementing the vManTask thread.
  * @param argument: Not used
@@ -353,6 +354,7 @@ void Man_Task(void *argument)
 		if (osMessageQueueGet(command_dataHandle, raw_msg, NULL, osWaitForever) == osOK)
 		{
 			// Map the raw bytes into the struct
+			command_rcvd_man_task++;
 			assign_command_message(raw_msg, &incoming_cmd);
 
 			// Execute the command

@@ -1,4 +1,5 @@
 #include "udp_server.h"
+#include <string.h>
 
 #include "app_main.h"
 #include "adc_cntrl.h"
@@ -16,6 +17,8 @@ struct netconn *udp_rx_conn = NULL;
 struct netconn *udp_tx_conn = NULL;
 ip_addr_t target_ip;
 
+volatile uint32_t commands_recieved_cnt = 0;
+
 extern osSemaphoreId_t xDspDataReadySemaphoreHandle;
 
 extern osMessageQueueId_t command_dataHandle;
@@ -27,8 +30,6 @@ void create_udp_rx_server(void)
     void *data;
     uint16_t len;
     uint16_t target_port;
-
-    t_protocol prot;
 
     udp_rx_conn = netconn_new(NETCONN_UDP);
     if (udp_rx_conn != NULL)
@@ -56,6 +57,7 @@ void create_udp_rx_server(void)
                     // FreeRTOS will copy exactly 6 bytes into the queue
                     osMessageQueuePut(command_dataHandle, &payload[offset], 0, 0);
                     offset += 6;
+                    commands_recieved_cnt++;
                 }
 
                 netbuf_delete(rx_buf);
@@ -67,22 +69,41 @@ void create_udp_rx_server(void)
 
 void send_udp_data(uint8_t *data, uint16_t len, uint16_t target_port)
 {
-    // max bytes = 1400, MTU (Maximum Transmission Unit) Ethernet = 1500 bytes
+    // max Payload bytes = 1500, MTU Ethernet = 1500 bytes
     if (udp_tx_conn == NULL || target_port == 0 || len > MTU_PAYLOAD_ETH)
     {
         return;
     }
     
+    // Safety check: ensure target_ip isn't 0.0.0.0
+    if (ip_addr_isany(&target_ip)) 
+    {
+        return;
+    }
+
+    int8_t res = 0;
     struct netbuf *tx_netbuf = netbuf_new();
+    
     if (tx_netbuf != NULL)
     {
-        // Lets reference a buffer without copying the data
-        netbuf_ref(tx_netbuf, data, len);
-        
-        // Send it
-        netconn_sendto(udp_tx_conn, tx_netbuf, &target_ip, target_port);
+        // 1. ALLOCATE: Pull memory from the safe SRAM2 LwIP Heap
+        // if (netbuf_alloc(tx_netbuf, len) != ERR_OK) 
+        // {
+        //     netbuf_delete(tx_netbuf);
+        //     return;
+        // }
 
-        // deleting netbuf
+        // 2. COPY: Move the data out of DTCMRAM and into the SRAM2 buffer
+        void *payload_ptr;
+        uint16_t actual_len;
+        // netbuf_data(tx_netbuf, &payload_ptr, &actual_len);
+        // memcpy(payload_ptr, data, len);
+        netbuf_ref(tx_netbuf, data, len);
+
+        // 3. SEND: The hardware DMA safely reads the SRAM2 buffer
+        res = netconn_sendto(udp_tx_conn, tx_netbuf, &target_ip, target_port);
+
+        // 4. CLEANUP: Free the SRAM2 block for the next transmission
         netbuf_delete(tx_netbuf);
     }
 }
@@ -116,11 +137,23 @@ void split_and_send_udp_data(uint8_t *data, uint16_t len)
     }
 }
 
+// uint8_t dummy_data[48]__attribute__((section(".RAM_D2")));
+
 void create_udp_tx_server(void)
 {
     uint16_t *pDataToTransmit;
 
     udp_tx_conn = netconn_new(NETCONN_UDP);
+
+    // fill dummy buffer
+    // for (size_t i = 0; i < 48; i++)
+    // {
+    //     dummy_data[i] = i;
+    // }
+    
+    // set IP address for testing
+    // IP_ADDR4(&target_ip, 192, 168, 1, 10);
+
     if (udp_tx_conn != NULL)
     {
         // Bind this specific connection to the TX port
@@ -128,6 +161,9 @@ void create_udp_tx_server(void)
 
         for (;;)
         {
+            // Testdata
+            // split_and_send_udp_data(dummy_data, 48);
+            // osDelay(5000);
             // Wait forever for the DSP task to push a pointer into the queue
             if (osMessageQueueGet(xDspDataReadySemaphoreHandle, &pDataToTransmit, NULL, osWaitForever) == osOK)
             {
