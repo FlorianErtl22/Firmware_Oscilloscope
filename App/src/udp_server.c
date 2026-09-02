@@ -19,7 +19,7 @@ ip_addr_t target_ip;
 
 volatile uint32_t commands_recieved_cnt = 0;
 
-extern osSemaphoreId_t xDspDataReadySemaphoreHandle;
+extern osMessageQueueId_t DSP_dataHandle;
 
 extern osMessageQueueId_t command_dataHandle;
 
@@ -139,25 +139,26 @@ void split_and_send_udp_data(uint8_t *data, uint16_t len)
 
 // uint8_t dummy_data[48]__attribute__((section(".RAM_D2")));
 
+
 void create_udp_tx_server(void)
 {
-    uint16_t *pDataToTransmit;
-
+    
     udp_tx_conn = netconn_new(NETCONN_UDP);
-
+    
+    uint16_t *pDataToTransmit;
     // fill dummy buffer
     // for (size_t i = 0; i < 48; i++)
     // {
-    //     dummy_data[i] = i;
+        //     dummy_data[i] = i;
     // }
     
     // set IP address for testing
-    // IP_ADDR4(&target_ip, 192, 168, 1, 10);
+    IP_ADDR4(&target_ip, 192, 168, 1, 10);
 
     if (udp_tx_conn != NULL)
     {
         // Bind this specific connection to the TX port
-        netconn_bind(udp_tx_conn, IP_ADDR_ANY, TARGET_TX_PORT);
+        netconn_bind(udp_tx_conn, IP_ADDR_ANY, 0);
 
         for (;;)
         {
@@ -165,10 +166,11 @@ void create_udp_tx_server(void)
             // split_and_send_udp_data(dummy_data, 48);
             // osDelay(5000);
             // Wait forever for the DSP task to push a pointer into the queue
-            if (osMessageQueueGet(xDspDataReadySemaphoreHandle, &pDataToTransmit, NULL, osWaitForever) == osOK)
+            if (osMessageQueueGet(DSP_dataHandle, &pDataToTransmit, NULL, osWaitForever) == osOK)
             {
                 // Send the chunk. 
                 // Adjust the '1024' below to match your actual Ping-Pong half-buffer size
+                SCB_CleanDCache_by_Addr((uint32_t *)pDataToTransmit, 2048);
                 split_and_send_udp_data((uint8_t *)pDataToTransmit, 1024 * sizeof(uint16_t));
             }
         }

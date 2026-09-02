@@ -26,6 +26,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_main.h"
+#include <string.h>
 #include "adc_cntrl.h"
 #include "communication.h"
 #include "protocol.h"
@@ -269,43 +270,45 @@ void DSP_Task(void *argument)
 				current_buffer = incoming_ptr;
 
 				// Check if the hardware Watchdog caught a trigger and the pipeline is filled
-				if ((osSemaphoreAcquire(xTriggerSemaphoreHandle, 0) == osOK) && (before_buffer != NULL))
-				{
-					uint32_t trigger_idx = com_params.trigger_index;
-					uint32_t pre_trigger = trigger_params.pre_trigger_samples;
-
-					int local_trigger = trigger_idx % DSP_BUFFER_SIZE;
-					int start_idx = local_trigger - pre_trigger;
-
-					if (start_idx < 0)
+				if (before_buffer != NULL){
+					if ((osSemaphoreAcquire(xTriggerSemaphoreHandle, 0) == osOK) && (before_buffer != NULL))
 					{
-						// CASE A: The window reaches backward into before_buffer
-						// Translate the negative index into an absolute index
-						uint32_t start_in_older = DSP_BUFFER_SIZE + start_idx;
+						uint32_t trigger_idx = com_params.trigger_index;
+						uint32_t pre_trigger = trigger_params.pre_trigger_samples;
 
-						stitch_waveform(start_in_older, before_buffer, current_buffer, dsp_buf_in);
+						int local_trigger = trigger_idx % DSP_BUFFER_SIZE;
+						int start_idx = local_trigger - pre_trigger;
 
-						dsp_state = DSP_RUN_DSP;
-					}
-					else
-					{
-						// CASE B: The window spills over into the future
-						uint16_t *future_buffer = NULL;
-
-						// Safely suspend the task and wait for the DMA to finish the 3rd block
-						if (osMessageQueueGet(ADC_dataHandle, &future_buffer, NULL, osWaitForever) == osOK)
+						if (start_idx < 0)
 						{
-							stitch_waveform(start_idx, current_buffer, future_buffer, dsp_buf_in);
+							// CASE A: The window reaches backward into before_buffer
+							// Translate the negative index into an absolute index
+							uint32_t start_in_older = DSP_BUFFER_SIZE + start_idx;
 
-							// We consumed a new block from the queue, so we MUST shift
-							// the pipeline again to maintain chronological reality!
-							before_buffer = current_buffer;
-							current_buffer = future_buffer;
+							stitch_waveform(start_in_older, before_buffer, current_buffer, dsp_buf_in);
 
 							dsp_state = DSP_RUN_DSP;
 						}
+						else
+						{
+							// CASE B: The window spills over into the future
+							uint16_t *future_buffer = NULL;
+
+							// Safely suspend the task and wait for the DMA to finish the 3rd block
+							if (osMessageQueueGet(ADC_dataHandle, &future_buffer, NULL, osWaitForever) == osOK)
+							{
+								stitch_waveform(start_idx, current_buffer, future_buffer, dsp_buf_in);
+
+								// We consumed a new block from the queue, so we MUST shift
+								// the pipeline again to maintain chronological reality!
+								before_buffer = current_buffer;
+								current_buffer = future_buffer;
+
+								dsp_state = DSP_RUN_DSP;
+							}
+						}
 					}
-				}
+					}
 			}
 			break;
 
@@ -313,7 +316,8 @@ void DSP_Task(void *argument)
 			/* code */
 			// Selection Instance for FIR-Filters and/or FFT Filter necessary
 			// set one
-			send_buffer = dsp_buf_out[send_buffer_cnt];
+			memcpy(&(dsp_buf_out[send_buffer_cnt][0]), dsp_buf_in, DSP_BUFFER_SIZE * sizeof(uint16_t));
+			send_buffer = &(dsp_buf_out[send_buffer_cnt][0]);
 			send_buffer_cnt = (send_buffer_cnt + 1) % 2;
 			dsp_state = DSP_SEND_BUF;
 
@@ -321,7 +325,7 @@ void DSP_Task(void *argument)
 
 		case DSP_SEND_BUF:
 			/* code */
-			osMessageQueuePut(DSP_dataHandle, send_buffer, 0, 0);
+			osMessageQueuePut(DSP_dataHandle, &send_buffer, 0, 0);
 			dsp_state = DSP_UNPACK_BUFFERS;
 			break;
 			

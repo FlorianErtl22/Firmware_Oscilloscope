@@ -47,6 +47,9 @@ static void *const parameter_map[] = {
 	[0x16] = &trigger_params.post_trigger_samples,
 };
 
+uint32_t set_commands = 0; 
+uint32_t run_config_commands = 0; 
+
 void process_command(t_protocol *prot)
 {
 	switch (prot->command)
@@ -57,12 +60,14 @@ void process_command(t_protocol *prot)
 		if (prot->command_id <= MAX_VALID_ID && parameter_map[prot->command_id] != NULL)
 		{
 			memcpy(parameter_map[prot->command_id], &(prot->param), 4);
+			set_commands++;
 		}
 		break;
 
 	// run
 	case 0x02:
-		// osThreadFlagsSet(vADCTaskHandle, 0x01);
+		__HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
 		break;
 
 	// run config
@@ -73,6 +78,10 @@ void process_command(t_protocol *prot)
 		update_adc(&adc_params, &hadc1, &htim3, &sConfig_adc1);
 		set_trigger_params(&trigger_params, &hadc1, &AnalogWDGConfig_adc1);
 		init_adc(&hadc1, &htim3, adc_dma_buffer, ADC_BUFFER_SIZE);
+		run_config_commands++;
+		// Clear flags and unmask the interrupt right before starting
+        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
 		break;
 
 	default:

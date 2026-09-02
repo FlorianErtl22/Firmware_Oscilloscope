@@ -16,8 +16,14 @@ typedef enum {
     TRIGGER_EDGE_FALLING    // Schmitt trigger: arm > max_threshold, trigger < low_threshold
 } trigger_type_t;
 
+typedef enum {
+    TRIGGER_MODE_SINGLE = 0,
+    TRIGGER_MODE_CONTINOUS,
+} trigger_mode_t;
+
 typedef struct {
-    trigger_type_t type;            // Which trigger mode is currently active
+    trigger_type_t type;            // Which trigger type is currently active
+    trigger_mode_t mode;            // Which trigger mode is currently active
     uint32_t max_threshold;         // Upper raw 16-bit limit (0 to 65535)
     uint32_t low_threshold;         // Lower raw 16-bit limit (0 to 65535)
     uint32_t pre_trigger_samples;   // How many historical samples to keep before T=0 (4 bytes)

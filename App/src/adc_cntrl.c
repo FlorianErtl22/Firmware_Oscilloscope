@@ -5,12 +5,21 @@
  *      Author: Florian
  */
 #include "adc_cntrl.h"
+#include <stdint.h>
+#include "lwip.h"
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_hal_adc.h"
 #include "stm32h7xx_hal_tim.h"
-#include <stdint.h>
+// for ring buffer callbacks
+#include "dsp_task.h"
+#include <string.h>
 
 t_adc_params adc_params;
+uint16_t adc_dma_buffer[ADC_BUFFER_SIZE]__attribute__((section(".RAM_D2"))) __attribute__((aligned(32)));
+extern osMessageQueueId_t ADC_dataHandle;
+
+extern uint16_t d1_input_blocks[3][DSP_BUFFER_SIZE];
+extern uint8_t current_write_block;
 
 /**
  * @brief  Initializes, calibrates, and starts a timer-triggered ADC using DMA.
@@ -28,8 +37,8 @@ t_adc_params adc_params;
  */
 void init_adc(ADC_HandleTypeDef *hadc, TIM_HandleTypeDef *htim, uint16_t *dma_buf, uint32_t len_tx_buf)
 {
-    // HAL_TIM_Base_Stop(htim);
-    // HAL_ADC_Stop_DMA(hadc);
+    HAL_TIM_Base_Stop(htim);
+    HAL_ADC_Stop_DMA(hadc);
 
     if (HAL_ADCEx_Calibration_Start(hadc, ADC_CALIB_OFFSET, ADC_SINGLE_ENDED) != HAL_OK)
     {
@@ -67,8 +76,8 @@ void update_adc(t_adc_params *params, ADC_HandleTypeDef *hadc, TIM_HandleTypeDef
     {
         return;
     }
-    // HAL_TIM_Base_Stop(htim);
-    // HAL_ADC_Stop_DMA(hadc);
+    HAL_TIM_Base_Stop(htim);
+    HAL_ADC_Stop_DMA(hadc);
 
     uint32_t offset_val = 0;
 
@@ -165,5 +174,43 @@ void update_adc(t_adc_params *params, ADC_HandleTypeDef *hadc, TIM_HandleTypeDef
     if (HAL_TIM_Base_Init(htim) != HAL_OK)
     {
         Error_Handler();
+    }
+}
+
+void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef* hadc)
+{
+    if (hadc->Instance == ADC1)
+    {
+        // Get the pointer to the next available block in our 3-buffer FIFO
+        uint16_t *pSafeDest = &d1_input_blocks[current_write_block][0];
+        
+        SCB_InvalidateDCache_by_Addr(&adc_dma_buffer[0], DSP_BUFFER_SIZE * sizeof(uint16_t));
+        // CPU copies the first half from the DMA buffer into D1 RAM
+        memcpy(pSafeDest, &adc_dma_buffer[0], DSP_BUFFER_SIZE * sizeof(uint16_t));
+        
+        // Push the SAFE D1 pointer to the RTOS queue without blocking
+        osMessageQueuePut(ADC_dataHandle, &pSafeDest, 0, 0);
+        
+        // Advance the block index (0 -> 1 -> 2 -> 0)
+        current_write_block = (current_write_block + 1) % 3;
+    }
+}
+
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
+{
+    if (hadc->Instance == ADC1)
+    {
+        // Get the pointer to the next available block in our 3-buffer FIFO
+        uint16_t *pSafeDest = &d1_input_blocks[current_write_block][0];
+        
+        SCB_InvalidateDCache_by_Addr(&adc_dma_buffer[DSP_BUFFER_SIZE], DSP_BUFFER_SIZE * sizeof(uint16_t));
+        // CPU copies the second half from the DMA buffer into D1 RAM
+        memcpy(pSafeDest, &adc_dma_buffer[DSP_BUFFER_SIZE], DSP_BUFFER_SIZE * sizeof(uint16_t));
+        
+        // Push the SAFE D1 pointer to the RTOS queue
+        osMessageQueuePut(ADC_dataHandle, &pSafeDest, 0, 0);
+        
+        // Advance the block index (0 -> 1 -> 2 -> 0)
+        current_write_block = (current_write_block + 1) % 3;
     }
 }

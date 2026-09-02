@@ -8,12 +8,15 @@
 #include "communication.h"
 #include "adc.h"
 #include "tim.h"
+#include "adc_cntrl.h"
 
 #include "cmsis_os.h"
-extern osSemaphoreId_t xDataReadySemaphoreHandle;
+
+extern osSemaphoreId_t xTriggerSemaphoreHandle;
 
 t_trigger_params trigger_params = {
     .type = TRIGGER_NONE,
+    .mode = TRIGGER_MODE_SINGLE,
     .max_threshold = 65535,     // Safe default max
     .low_threshold = 0,         // Safe default min
     .pre_trigger_samples = 100, // Default time scale
@@ -101,19 +104,17 @@ void HAL_ADC_LevelOutOfWindowCallback(ADC_HandleTypeDef *hadc)
     {
         // Save current index
         uint32_t ndtr = __HAL_DMA_GET_COUNTER(hadc->DMA_Handle);
-        com_params.trigger_index = TX_BUFFER_SIZE - ndtr;
+        com_params.trigger_index = ADC_BUFFER_SIZE - ndtr;
         
-        if (com_params.trigger_index >= TX_BUFFER_SIZE)
+        if (com_params.trigger_index >= ADC_BUFFER_SIZE)
             com_params.trigger_index = 0;
 
         com_params.trigger_detected = 1;
 
-        // Start timer (Slave of ADC Timer) and disable IR
+        // disable IR
         __HAL_ADC_DISABLE_IT(hadc, ADC_IT_AWD1);
-        __HAL_TIM_SET_COUNTER(&htim4, 0);
-        __HAL_TIM_SET_AUTORELOAD(&htim4, trigger_params.post_trigger_samples);
-
-        HAL_TIM_Base_Start_IT(&htim4);
+        
+        osSemaphoreRelease(xTriggerSemaphoreHandle);
     }
     else if ((trigger_params.type == TRIGGER_EDGE_RISING) || (trigger_params.type == TRIGGER_EDGE_FALLING))
     {
@@ -129,18 +130,15 @@ void HAL_ADCEx_LevelOutOfWindow2Callback(ADC_HandleTypeDef *hadc)
     {
         // Save current index
         uint32_t ndtr = __HAL_DMA_GET_COUNTER(hadc->DMA_Handle);
-        com_params.trigger_index = TX_BUFFER_SIZE - ndtr;
+        com_params.trigger_index = ADC_BUFFER_SIZE - ndtr;
         
-        if (com_params.trigger_index >= TX_BUFFER_SIZE)
+        if (com_params.trigger_index >= ADC_BUFFER_SIZE)
             com_params.trigger_index = 0;
 
         com_params.trigger_detected = 1;
 
-        // Start timer (Slave of ADC Timer) and disable IR
+        //disable IR
         __HAL_ADC_DISABLE_IT(hadc, ADC_IT_AWD2);
-        __HAL_TIM_SET_COUNTER(&htim4, 0);
-        __HAL_TIM_SET_AUTORELOAD(&htim4, trigger_params.post_trigger_samples);
-
-        HAL_TIM_Base_Start_IT(&htim4);
+        osSemaphoreRelease(xTriggerSemaphoreHandle);
     }
 }
