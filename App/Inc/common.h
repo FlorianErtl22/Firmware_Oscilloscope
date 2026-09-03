@@ -3,6 +3,11 @@
 
 #include <inttypes.h>
 
+#define ADC_BUFFER_SIZE         2048
+#define BUFFER_BLOCK_COUNT      4
+
+#define DSP_BUFFER_SIZE 1024
+
 typedef struct
 {
     volatile uint32_t trigger_index;
@@ -19,5 +24,10 @@ typedef struct {
     int32_t trigger_offset; // >= 0: Trigger occurred at this sample index in this buffer
                             //   -1: No trigger in this buffer
 } adc_msg_t;
+
+extern uint16_t adc_dma_buffer[ADC_BUFFER_SIZE];
+
+extern uint16_t d1_input_blocks[BUFFER_BLOCK_COUNT][DSP_BUFFER_SIZE];
+extern volatile uint8_t current_write_block;
 
 #endif /* COMMON_H_ */

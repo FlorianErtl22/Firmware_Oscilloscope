@@ -3,8 +3,6 @@
 
 #include <inttypes.h>
 
-#define DSP_BUFFER_SIZE 1024
-
 typedef enum {
     DSP_UNPACK_BUFFERS = 0,
     DSP_RUN_DSP,

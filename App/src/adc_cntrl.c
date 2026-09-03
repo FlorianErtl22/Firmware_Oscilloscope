@@ -16,11 +16,7 @@
 #include <string.h>
 
 t_adc_params adc_params;
-uint16_t adc_dma_buffer[ADC_BUFFER_SIZE]__attribute__((section(".RAM_D2"))) __attribute__((aligned(32)));
 extern osMessageQueueId_t ADC_dataHandle;
-
-extern uint16_t d1_input_blocks[BUFFER_BLOCK_COUNT][DSP_BUFFER_SIZE];
-extern uint8_t current_write_block;
 
 /**
  * @brief  Initializes, calibrates, and starts a timer-triggered ADC using DMA.

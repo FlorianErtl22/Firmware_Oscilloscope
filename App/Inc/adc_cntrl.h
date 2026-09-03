@@ -11,11 +11,7 @@
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_hal_adc.h"
 #include <stdint.h>
-
-#define ADC_BUFFER_SIZE         2048
-#define BUFFER_BLOCK_COUNT      4
-
-extern uint16_t adc_dma_buffer[ADC_BUFFER_SIZE];
+#include "common.h"
 
 typedef struct {
     float    amplitude;
