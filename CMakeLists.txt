@@ -58,6 +58,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/trigger_detection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_task.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/common.c
 )
 
 # Add include paths

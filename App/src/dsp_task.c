@@ -5,11 +5,12 @@
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_hal_adc.h"
+#include "adc_cntrl.h"
 
 extern osMessageQueueId_t ADC_dataHandle;
 
-uint16_t d1_input_blocks[3][DSP_BUFFER_SIZE] __attribute__((section(".RAM_D1")));
-uint8_t current_write_block = 0;
+uint16_t d1_input_blocks[BUFFER_BLOCK_COUNT][DSP_BUFFER_SIZE] __attribute__((section(".RAM_D1")));
+volatile uint8_t current_write_block = 0;
 
 uint16_t dsp_buf_in[DSP_BUFFER_SIZE] __attribute__((section(".RAM_D1"))) __attribute__((aligned(32)));
 

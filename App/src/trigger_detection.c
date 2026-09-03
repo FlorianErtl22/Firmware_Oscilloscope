@@ -9,6 +9,7 @@
 #include "adc.h"
 #include "tim.h"
 #include "adc_cntrl.h"
+#include "common.h"
 
 #include "cmsis_os.h"
 
@@ -104,21 +105,23 @@ void HAL_ADC_LevelOutOfWindowCallback(ADC_HandleTypeDef *hadc)
     {
         // Save current index
         uint32_t ndtr = __HAL_DMA_GET_COUNTER(hadc->DMA_Handle);
-        com_params.trigger_index = ADC_BUFFER_SIZE - ndtr;
+        g_awd_state.trigger_index = ADC_BUFFER_SIZE - ndtr;
         
-        if (com_params.trigger_index >= ADC_BUFFER_SIZE)
-            com_params.trigger_index = 0;
-
-        com_params.trigger_detected = 1;
+        if (g_awd_state.trigger_index >= ADC_BUFFER_SIZE)
+        {
+            g_awd_state.trigger_index = 0;
+        }
+        g_awd_state.trigger_detected = 1;
 
         // disable IR
         __HAL_ADC_DISABLE_IT(hadc, ADC_IT_AWD1);
-        
-        osSemaphoreRelease(xTriggerSemaphoreHandle);
+        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+
     }
     else if ((trigger_params.type == TRIGGER_EDGE_RISING) || (trigger_params.type == TRIGGER_EDGE_FALLING))
     {
         __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD1);
+        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
         __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD2);
         __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD2);
     }
@@ -130,15 +133,16 @@ void HAL_ADCEx_LevelOutOfWindow2Callback(ADC_HandleTypeDef *hadc)
     {
         // Save current index
         uint32_t ndtr = __HAL_DMA_GET_COUNTER(hadc->DMA_Handle);
-        com_params.trigger_index = ADC_BUFFER_SIZE - ndtr;
+        g_awd_state.trigger_index = ADC_BUFFER_SIZE - ndtr;
         
-        if (com_params.trigger_index >= ADC_BUFFER_SIZE)
-            com_params.trigger_index = 0;
+        if (g_awd_state.trigger_index >= ADC_BUFFER_SIZE)
+        {
+            g_awd_state.trigger_index = 0;
+        }
 
-        com_params.trigger_detected = 1;
+        g_awd_state.trigger_detected = 1;
 
         //disable IR
         __HAL_ADC_DISABLE_IT(hadc, ADC_IT_AWD2);
-        osSemaphoreRelease(xTriggerSemaphoreHandle);
     }
 }

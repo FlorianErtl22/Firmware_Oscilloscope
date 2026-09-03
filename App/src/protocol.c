@@ -17,8 +17,6 @@
 
 #include "cmsis_os.h"
 
-// extern osThreadId_t vADCTaskHandle;
-
 #define MAX_VALID_ID (sizeof(parameter_map) / sizeof(parameter_map[0]) - 1)
 
 void assign_command_message(uint8_t *buffer, t_protocol *prot)
@@ -79,9 +77,6 @@ void process_command(t_protocol *prot)
 		set_trigger_params(&trigger_params, &hadc1, &AnalogWDGConfig_adc1);
 		init_adc(&hadc1, &htim3, adc_dma_buffer, ADC_BUFFER_SIZE);
 		run_config_commands++;
-		// Clear flags and unmask the interrupt right before starting
-        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
-        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
 		break;
 
 	default:
