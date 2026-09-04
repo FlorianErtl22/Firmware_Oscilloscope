@@ -10,9 +10,11 @@
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_hal_adc.h"
 #include "stm32h7xx_hal_tim.h"
+#include "adc.h"
 // for ring buffer callbacks
 #include "dsp_task.h"
 #include "common.h"
+#include "trigger_detection.h"
 #include <string.h>
 
 t_adc_params adc_params;
@@ -185,9 +187,28 @@ void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef* hadc)
         // CPU copies the first half from the DMA buffer into D1 RAM
         memcpy(msg.pData, &adc_dma_buffer[0], DSP_BUFFER_SIZE * sizeof(uint16_t));
 
+        if (trigger_params.mode == TRIGGER_MODE_CONTINOUS)
+        {
+            if (g_awd_state.rearmed > 0)
+            {
+                g_awd_state.rearmed--;
+            }
+            else if(g_awd_state.rearmed == 0)
+            {
+                g_awd_state.rearmed = -1;
+                __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+                __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
+            }
+        }
+
         if (g_awd_state.trigger_detected && (g_awd_state.trigger_index < DSP_BUFFER_SIZE)) {
             msg.trigger_offset = (int32_t)g_awd_state.trigger_index;
             g_awd_state.trigger_detected = 0; // Consumed by the rightful buffer
+
+            if (trigger_params.mode == TRIGGER_MODE_CONTINOUS)
+            {
+                g_awd_state.rearmed = 2;
+            }
         } else {
             msg.trigger_offset = -1;
         }
@@ -211,9 +232,28 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
         // CPU copies the first half from the DMA buffer into D1 RAM
         memcpy(msg.pData, &adc_dma_buffer[DSP_BUFFER_SIZE], DSP_BUFFER_SIZE * sizeof(uint16_t));
 
+        if (trigger_params.mode == TRIGGER_MODE_CONTINOUS)
+        {
+            if (g_awd_state.rearmed > 0)
+            {
+                g_awd_state.rearmed--;
+            }
+            else if(g_awd_state.rearmed == 0)
+            {
+                g_awd_state.rearmed = -1;
+                __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD1);
+                __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD1);
+            }
+        }
+
         if (g_awd_state.trigger_detected && (g_awd_state.trigger_index >= DSP_BUFFER_SIZE)) {
             msg.trigger_offset = (int32_t)(g_awd_state.trigger_index - DSP_BUFFER_SIZE);
             g_awd_state.trigger_detected = 0; // Consumed by the rightful buffer
+
+            if (trigger_params.mode == TRIGGER_MODE_CONTINOUS)
+            {
+                g_awd_state.rearmed = 2;
+            }
         } else {
             msg.trigger_offset = -1;
         }

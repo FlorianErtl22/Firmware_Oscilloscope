@@ -12,7 +12,7 @@ typedef struct
 {
     volatile uint32_t trigger_index;
     volatile uint8_t trigger_detected;
-    // volatile uint8_t rearmed;   // Used to fill buffer after rearmed. Count to 0, then start AWD-Interrupt. Currently not needed, arming happens through seperate command
+    volatile uint8_t rearmed;   // Used to fill buffer after rearmed. Count to 0, then start AWD-Interrupt. Currently not needed, arming happens through seperate command
                                    // Set in Protocol, after reconfiguration, decremented in each buffer-complete Callback until 0, then, AWD-Interrupt is set
 } awd_trigger_state_t;
 
