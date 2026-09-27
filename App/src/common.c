@@ -7,7 +7,7 @@ volatile awd_trigger_state_t g_awd_state = {0};
 uint16_t adc_dma_buffer[ADC_BUFFER_SIZE]__attribute__((section(".RAM_D2"))) __attribute__((aligned(32)));
 
 // FIFO-Buffer for ADC-Samples.
-uint16_t d1_input_blocks[BUFFER_BLOCK_COUNT][DSP_BUFFER_SIZE] __attribute__((section(".RAM_D1")));
+uint16_t d1_input_blocks[BUFFER_BLOCK_COUNT][DSP_BUFFER_SIZE] __attribute__((section(".RAM_D1"))) __attribute__((aligned(32)));
 // index of the curren d1_input_block
 volatile uint8_t current_write_block = 0;
 

@@ -14,6 +14,7 @@
 #include "adc_cntrl.h"
 #include "trigger_detection.h"
 #include "udp_server.h"
+#include "dsp_cntrl.h"
 
 #include "cmsis_os.h"
 
@@ -43,6 +44,42 @@ static void *const parameter_map[] = {
 	[0x14] = &trigger_params.low_threshold,
 	[0x15] = &trigger_params.pre_trigger_samples,
 	[0x16] = &trigger_params.post_trigger_samples,
+
+	[0x20]= &dsp_cntrl.fir_active,
+	[0x21]= &dsp_cntrl.fft_active,
+	 
+	[0x22] = &dsp_cntrl.filter_coefficients[0],
+    [0x23] = &dsp_cntrl.filter_coefficients[1],
+    [0x24] = &dsp_cntrl.filter_coefficients[2],
+    [0x25] = &dsp_cntrl.filter_coefficients[3],
+    [0x26] = &dsp_cntrl.filter_coefficients[4],
+    [0x27] = &dsp_cntrl.filter_coefficients[5],
+    [0x28] = &dsp_cntrl.filter_coefficients[6],
+    [0x29] = &dsp_cntrl.filter_coefficients[7],
+    [0x2A] = &dsp_cntrl.filter_coefficients[8],
+    [0x2B] = &dsp_cntrl.filter_coefficients[9],
+    [0x2C] = &dsp_cntrl.filter_coefficients[10],
+    [0x2D] = &dsp_cntrl.filter_coefficients[11],
+    [0x2E] = &dsp_cntrl.filter_coefficients[12],
+    [0x2F] = &dsp_cntrl.filter_coefficients[13],
+    [0x30] = &dsp_cntrl.filter_coefficients[14],
+    [0x31] = &dsp_cntrl.filter_coefficients[15],
+    [0x32] = &dsp_cntrl.filter_coefficients[16],
+    [0x33] = &dsp_cntrl.filter_coefficients[17],
+    [0x34] = &dsp_cntrl.filter_coefficients[18],
+    [0x35] = &dsp_cntrl.filter_coefficients[19],
+    [0x36] = &dsp_cntrl.filter_coefficients[20],
+    [0x37] = &dsp_cntrl.filter_coefficients[21],
+    [0x38] = &dsp_cntrl.filter_coefficients[22],
+    [0x39] = &dsp_cntrl.filter_coefficients[23],
+    [0x3A] = &dsp_cntrl.filter_coefficients[24],
+    [0x3B] = &dsp_cntrl.filter_coefficients[25],
+    [0x3C] = &dsp_cntrl.filter_coefficients[26],
+    [0x3D] = &dsp_cntrl.filter_coefficients[27],
+    [0x3E] = &dsp_cntrl.filter_coefficients[28],
+    [0x3F] = &dsp_cntrl.filter_coefficients[29],
+    [0x40] = &dsp_cntrl.filter_coefficients[30],
+    [0x41] = &dsp_cntrl.filter_coefficients[31],
 };
 
 uint32_t set_commands = 0; 

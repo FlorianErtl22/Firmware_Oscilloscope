@@ -36,6 +36,7 @@
 #include "udp_server.h"
 #include "dsp_task.h"
 #include "common.h"
+#include "dsp_cntrl.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -258,6 +259,10 @@ void DSP_Task(void *argument)
 
 	uint16_t* send_buffer = NULL;
 	uint8_t send_buffer_cnt = 0;
+
+	// init dsp
+	init_dsp(&dsp_cntrl);
+
 	/* Infinite loop */
 	for (;;)
 	{
@@ -306,9 +311,10 @@ void DSP_Task(void *argument)
 
 		case DSP_RUN_DSP:
 			/* code */
-			// Selection Instance for FIR-Filters and/or FFT Filter necessary
+			// do_dsp(dsp_cntrl, uint16_t *input_buf, uint16_t *output_buf)
 			// set one
-			memcpy(&(dsp_buf_out[send_buffer_cnt][0]), dsp_buf_in, DSP_BUFFER_SIZE * sizeof(uint16_t));
+			// memcpy(&(dsp_buf_out[send_buffer_cnt][0]), dsp_buf_in, DSP_BUFFER_SIZE * sizeof(uint16_t));
+			do_dsp(&dsp_cntrl, dsp_buf_in, &(dsp_buf_out[send_buffer_cnt][0]));
 			send_buffer = &(dsp_buf_out[send_buffer_cnt][0]);
 			send_buffer_cnt = (send_buffer_cnt + 1) % 2;
 			dsp_state = DSP_SEND_BUF;

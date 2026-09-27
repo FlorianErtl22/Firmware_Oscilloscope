@@ -59,13 +59,20 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_task.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/common.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_cntrl.c
+
+    # --- CMSIS-DSP Sources ---
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Source/CommonTables/CommonTables.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Source/FilteringFunctions/FilteringFunctions.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Source/TransformFunctions/TransformFunctions.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Source/ComplexMathFunctions/ComplexMathFunctions.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/CMSIS_DSP/Include
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Include
 )
 
 # 🌟Give ST's main.c access to App headers

@@ -286,5 +286,13 @@ SECTIONS
     *(.RAM_D2*)      /* Catch variations of the tag */
     . = ALIGN(4);
   } >RAM_D2
+  
+  .ram_dtcram_section (NOLOAD):
+  {
+    . = ALIGN(4);
+    *(.DTCMRAM)       /* Catch variables tagged with .DTCMRAM */
+    *(.DTCMRAM*)      /* Catch variations of the tag */
+    . = ALIGN(4);
+  } >DTCMRAM
 
 }
