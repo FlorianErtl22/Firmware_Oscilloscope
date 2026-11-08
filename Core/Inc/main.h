@@ -59,6 +59,10 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define B1_Pin GPIO_PIN_13
 #define B1_GPIO_Port GPIOC
+#define D70_COMP_DEBUG_Pin GPIO_PIN_2
+#define D70_COMP_DEBUG_GPIO_Port GPIOF
+#define PF4_COMP_DEBUG_Pin GPIO_PIN_4
+#define PF4_COMP_DEBUG_GPIO_Port GPIOF
 #define LD3_Pin GPIO_PIN_14
 #define LD3_GPIO_Port GPIOB
 #define STLINK_RX_Pin GPIO_PIN_8
@@ -69,6 +73,8 @@ void Error_Handler(void);
 #define JTMS_GPIO_Port GPIOA
 #define JTCK_Pin GPIO_PIN_14
 #define JTCK_GPIO_Port GPIOA
+#define PG12_COMP_DEBUG_Pin GPIO_PIN_12
+#define PG12_COMP_DEBUG_GPIO_Port GPIOG
 #define LD2_Pin GPIO_PIN_1
 #define LD2_GPIO_Port GPIOE
 

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 #include "arm_math.h"
+#include "debug_pins.h"
 
 t_dsp_cntrl dsp_cntrl;
 
@@ -48,12 +49,16 @@ int do_dsp(t_dsp_cntrl *dsp_cntrl, uint16_t *input_buf, uint16_t *output_buf)
     if (!dsp_cntrl || !input_buf || !output_buf) return -1;
 
     if (!dsp_cntrl->fir_active && !dsp_cntrl->fft_active) {
+        debug_d70_set();
         memcpy(output_buf, input_buf, DSP_BUFFER_SIZE * sizeof(uint16_t));
+        debug_d70_clr();
         return 0;
     }
 
+    debug_d70_set();
     convert_uint16_to_float32(input_buf, f_input_buf, DSP_BUFFER_SIZE);
-
+    debug_d70_clr();
+     
     float32_t *fir_out = dsp_cntrl->fft_active ? f_middle_buf : f_output_buf;
 
     if (dsp_cntrl->fir_active) {
@@ -93,8 +98,10 @@ int do_dsp(t_dsp_cntrl *dsp_cntrl, uint16_t *input_buf, uint16_t *output_buf)
         for (uint32_t i = (DSP_BUFFER_SIZE / 2) + 1; i < DSP_BUFFER_SIZE; i++) {
             output_buf[i] = (uint16_t)__USAT((int32_t)(f_middle_buf[DSP_BUFFER_SIZE - i] * 65535.0f), 16);
         }
-    } else {
+    } else { 
+        debug_d70_set();
         convert_float32_to_uint16(f_output_buf, output_buf, DSP_BUFFER_SIZE);
+        debug_d70_clr();
     }
 
     return 0;

@@ -60,6 +60,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/udp_server.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/common.c
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/dsp_cntrl.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/debug_pins.c
 
     # --- CMSIS-DSP Sources ---
     ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS_DSP/Source/CommonTables/CommonTables.c

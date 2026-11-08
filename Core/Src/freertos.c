@@ -37,6 +37,7 @@
 #include "dsp_task.h"
 #include "common.h"
 #include "dsp_cntrl.h"
+#include "debug_pins.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
